@@ -13,6 +13,7 @@ const resultsList = document.querySelector("#results-list");
 const resultTemplate = document.querySelector("#result-template");
 const progress = document.querySelector("#progress");
 const fileCount = document.querySelector("#file-count");
+const convertButton = document.querySelector("#convert-images");
 const downloadZipButton = document.querySelector("#download-zip");
 const notice = document.querySelector("#notice");
 const installButton = document.querySelector("#install-app");
@@ -20,11 +21,11 @@ const installHelp = document.querySelector("#install-help");
 const closeInstallHelp = document.querySelector("#close-install-help");
 const themeToggle = document.querySelector("#theme-toggle");
 const themeToggleLabel = document.querySelector("#theme-toggle-label");
-const systemThemePreference = window.matchMedia("(prefers-color-scheme: dark)");
 let generation = 0;
-let debounceTimer;
 let noticeTimer;
 let installPrompt;
+let hasConverted = false;
+let settingsChanged = false;
 let activeConversions = 0;
 const conversionWaiters = [];
 
@@ -103,22 +104,37 @@ function getSettings(item) {
   };
 }
 
+function conversionNeeded() {
+  return settingsChanged || [...items.values()].some((item) => item.status === "ready");
+}
+
 function refreshSummary() {
   const allItems = [...items.values()];
   const processingCount = allItems.filter((item) => item.status === "processing").length;
   const queuedCount = allItems.filter((item) => item.status === "queued").length;
   const completedCount = allItems.filter((item) => item.status === "done").length;
   const failedCount = allItems.filter((item) => item.status === "error").length;
+  const isBusy = Boolean(processingCount || queuedCount);
+  const needsConversion = conversionNeeded();
 
   fileCount.textContent = String(allItems.length);
-  if (processingCount || queuedCount) {
+  if (isBusy) {
     progress.textContent = `Processing ${completedCount + processingCount} of ${allItems.length}…`;
   } else if (!allItems.length) {
     progress.textContent = "Add images to get started.";
+  } else if (needsConversion) {
+    progress.textContent = hasConverted
+      ? "Settings changed or images added. Re-convert to update results."
+      : "Ready to convert.";
   } else {
     progress.textContent = `${completedCount} converted${failedCount ? ` · ${failedCount} failed` : ""}.`;
   }
-  downloadZipButton.disabled = !completedCount || Boolean(processingCount || queuedCount);
+
+  if (failedCount && !needsConversion) convertButton.textContent = "Retry failed images";
+  else convertButton.textContent = hasConverted ? "Re-convert images" : "Convert images";
+  convertButton.disabled =
+    !allItems.length || isBusy || (!needsConversion && !failedCount);
+  downloadZipButton.disabled = !completedCount || isBusy || needsConversion;
 }
 
 function updateRow(item) {
@@ -135,6 +151,8 @@ function updateRow(item) {
   if (item.status === "processing") statusText.textContent = "Converting…";
   else if (item.status === "queued") statusText.textContent = "Waiting…";
   else if (item.status === "error") statusText.textContent = `Conversion failed: ${item.error}`;
+  else if (item.status === "ready") statusText.textContent = "Ready to convert.";
+  else if (item.status === "done" && conversionNeeded()) statusText.textContent = "Re-convert to apply changes.";
   else if (item.status === "done") statusText.textContent = "Ready to download";
   else statusText.textContent = "";
   statusIcon.hidden = item.status !== "error";
@@ -148,7 +166,7 @@ function updateRow(item) {
       ? `${Math.abs(item.savedPercent).toFixed(1)}% larger`
       : `${item.savedPercent.toFixed(1)}% saved`;
   }
-  row.querySelector(".button-download").disabled = item.status !== "done";
+  row.querySelector(".button-download").disabled = item.status !== "done" || conversionNeeded();
   row.querySelector(".button-download").textContent = item.status === "done" ? "Download WebP" : "Download WebP";
   row.querySelector(".thumbnail").src = item.outputUrl || item.sourceUrl;
   refreshSummary();
@@ -168,17 +186,24 @@ function removeItem(id) {
   revokeOutput(item);
   item.row.remove();
   items.delete(id);
+  if (!items.size) {
+    settingsChanged = false;
+    hasConverted = false;
+  }
   refreshSummary();
 }
 
 async function processBatch() {
   const run = ++generation;
-  const batch = [...items.values()];
+  const needsConversion = conversionNeeded();
+  const batch = [...items.values()].filter((item) => needsConversion || item.status === "error");
   if (!batch.length) {
+    settingsChanged = false;
     refreshSummary();
     return;
   }
 
+  settingsChanged = false;
   for (const item of batch) {
     revokeOutput(item);
     item.status = "queued";
@@ -219,15 +244,17 @@ async function processBatch() {
   await Promise.all(
     Array.from({ length: Math.min(maxConcurrentConversions, batch.length) }, () => processNext()),
   );
-  if (run === generation) refreshSummary();
+  if (run === generation) {
+    if ([...items.values()].some((item) => item.status === "done")) hasConverted = true;
+    refreshSummary();
+  }
 }
 
-function scheduleReprocess() {
+function markSettingsChanged() {
   qualityValue.value = Number(qualityInput.value).toFixed(1);
-  window.clearTimeout(debounceTimer);
-  debounceTimer = window.setTimeout(() => {
-    processBatch();
-  }, 300);
+  if (items.size) settingsChanged = true;
+  for (const item of items.values()) updateRow(item);
+  refreshSummary();
 }
 
 function isAcceptedImage(file) {
@@ -255,7 +282,7 @@ function addFiles(fileList) {
       outputBlob: null,
       outputName: "",
       savedPercent: 0,
-      status: "queued",
+      status: "ready",
       error: "",
     };
 
@@ -274,9 +301,9 @@ function addFiles(fileList) {
     dimensionMode.addEventListener("change", () => {
       dimensionValue.disabled = dimensionMode.value === "bulk";
       if (dimensionMode.value !== "bulk") dimensionValue.focus();
-      scheduleReprocess();
+      markSettingsChanged();
     });
-    dimensionValue.addEventListener("input", scheduleReprocess);
+    dimensionValue.addEventListener("input", markSettingsChanged);
     row.querySelector(".button-download").addEventListener("click", () => {
       const link = document.createElement("a");
       link.href = item.outputUrl;
@@ -290,8 +317,7 @@ function addFiles(fileList) {
   }
 
   uniqueOutputNames();
-  window.clearTimeout(debounceTimer);
-  processBatch();
+  refreshSummary();
 }
 
 dropZone.addEventListener("click", () => fileInput.click());
@@ -312,9 +338,11 @@ dropZone.addEventListener("drop", (event) => {
   if (event.dataTransfer?.files) addFiles(event.dataTransfer.files);
 });
 
-qualityInput.addEventListener("input", scheduleReprocess);
-bulkDimensionAxis.addEventListener("change", scheduleReprocess);
-bulkDimensionValue.addEventListener("input", scheduleReprocess);
+qualityInput.addEventListener("input", markSettingsChanged);
+bulkDimensionAxis.addEventListener("change", markSettingsChanged);
+bulkDimensionValue.addEventListener("input", markSettingsChanged);
+
+convertButton.addEventListener("click", processBatch);
 
 downloadZipButton.addEventListener("click", async () => {
   const converted = [...items.values()].filter((item) => item.status === "done" && item.outputBlob);
@@ -378,7 +406,7 @@ window.addEventListener("appinstalled", markInstalled);
 if (isInstalled()) markInstalled();
 
 function getActiveTheme() {
-  return document.documentElement.dataset.theme || (systemThemePreference.matches ? "dark" : "light");
+  return document.documentElement.dataset.theme || "light";
 }
 
 function updateThemeToggle() {
@@ -393,12 +421,6 @@ themeToggle.addEventListener("click", () => {
   updateThemeToggle();
 });
 updateThemeToggle();
-
-if (systemThemePreference.addEventListener) {
-  systemThemePreference.addEventListener("change", updateThemeToggle);
-} else if (systemThemePreference.addListener) {
-  systemThemePreference.addListener(updateThemeToggle);
-}
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register(new URL("../service-worker.js", import.meta.url)).catch((error) => {

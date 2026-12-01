@@ -541,6 +541,13 @@ h1 {
   background: var(--color-primary-dark);
 }
 
+.results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.convert-button,
 .zip-button {
   flex: 0 0 auto;
 }
@@ -878,6 +885,12 @@ h1 {
     gap: var(--space-3);
   }
 
+  .results-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .convert-button,
   .zip-button {
     width: 100%;
   }
@@ -905,36 +918,6 @@ h1 {
   .item-dimension-controls {
     align-items: flex-start;
     flex-direction: column;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --color-primary: #61AEE0;
-    --color-primary-dark: #0B4269;
-    --color-accent: #66D1FC;
-    --color-bg: #101820;
-    --color-surface: #1A2630;
-    --color-border: #3C4B57;
-    --color-text: #EAF0F5;
-    --color-text-muted: #B7C3CC;
-    --color-danger: #FF7777;
-    --color-warning-bg: #3A2D1B;
-    --color-warning-text: #FFD28F;
-    --color-success: #6FDA9D;
-    --color-on-primary: #0B1A24;
-    --color-on-primary-dark: #EAF0F5;
-    --color-card: #1E2B36;
-    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
-  }
-
-  :root:not([data-theme]) .theme-icon-sun {
-    display: block;
-  }
-
-  :root:not([data-theme]) .theme-icon-moon {
-    display: none;
   }
 }
 

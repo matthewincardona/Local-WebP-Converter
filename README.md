@@ -20,10 +20,10 @@ Use the floating **Install app** button. Supported browsers open their native in
 
 1. Choose or drop one or more JPEG, PNG, GIF, BMP, or WebP images.
 2. Set quality and an optional bulk maximum width or height. Each image can instead use its own maximum width or height; an individual setting overrides the bulk setting for that image. Only one dimension is constrained at a time, and aspect ratio is preserved.
-3. Existing images are reprocessed after a short debounce whenever conversion settings change.
+3. Select **Convert images** to start conversion. Adding images or changing settings marks results as needing conversion; select **Re-convert images** to apply the updated settings.
 4. Download individual WebP files or use **Download all as ZIP**.
 
-Use the header theme button to switch between light and dark mode. By default, the page follows your system preference; a manual choice lasts until the page is reloaded.
+Use the header theme button to switch between light and dark mode. Light mode is the default.
 
 ZIP export uses JSZip from a CDN and therefore needs a network connection when the library has not already been cached. Image conversion itself is local and works without a backend.
 
