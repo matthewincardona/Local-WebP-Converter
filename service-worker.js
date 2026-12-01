@@ -1,4 +1,4 @@
-const CACHE_NAME = "webp-optimizer-v8";
+const CACHE_NAME = "webp-optimizer-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const APP_SHELL = [
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./assets/pseg-long-island-logo.png",
   "./src/main.js",
   "./src/converter.js",
   "./src/worker.js",
